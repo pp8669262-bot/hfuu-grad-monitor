@@ -27,6 +27,7 @@ import report_builder
 import make_email
 import sender
 import cloud_analysis
+import llm_analysis
 
 CN_TZ = timezone(timedelta(hours=8))
 
@@ -46,7 +47,11 @@ def main():
     ai = cloud_analysis.analyze(data, args.slot)
     (BASE / "ai_analysis.txt").write_text(ai, encoding="utf-8")
 
-    md = make_email.make_md(data, ai)
+    ai_brief = llm_analysis.llm_analyze(data, args.slot) or ""
+    if ai_brief:
+        (BASE / "ai_brief.txt").write_text(ai_brief, encoding="utf-8")
+
+    md = make_email.make_md(data, ai_brief)
     (out / "email_compact.md").write_text(md, encoding="utf-8")
     core_html = make_email.make_html(md)
     (out / "email_compact.html").write_text(core_html, encoding="utf-8")
@@ -68,6 +73,8 @@ def main():
         "sources": data["sources"],
         "warnings": data["warnings"],
         "ai_chars": len(ai),
+        "llm_used": bool(ai_brief),
+        "llm_chars": len(ai_brief),
         "email_md_chars": len(md),
         "core_html_bytes": len(core_html.encode("utf-8")),
         "full_html": str(p_html),

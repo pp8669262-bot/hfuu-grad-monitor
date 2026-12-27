@@ -123,6 +123,14 @@ def make_md(d: dict, ai: str = "") -> str:
     A("")
 
     A("## AI 精简分析")
+    if ai.strip():
+        # 由大模型（智谱 GLM）生成的分析段落，原样插入
+        for para in [x for x in ai.strip().splitlines() if x.strip()]:
+            A(para.strip())
+        A("")
+        A("> 口径：隆众/卓创样本与统计日不同，方向一致才下结论；高盛席位为代客汇总，非自营观点；不构成投资建议。")
+        A("> 完整明细（全合约、分仓库、逐席位、长篇分析）见本地/云端报告存档。")
+        return "\n".join(L)
     # 玻璃纯碱
     bits = []
     if sm_m.get("产量_万吨") is not None:
