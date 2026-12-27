@@ -16,6 +16,12 @@ from pathlib import Path
 BASE = Path(__file__).resolve().parent
 sys.path.insert(0, str(BASE))
 
+# 仓库 .gitignore 忽略 config.json（防授权码入库），云端首次运行时从模板生成
+if not (BASE / "config.json").exists():
+    (BASE / "config.json").write_text(
+        (BASE / "cloud_config.json").read_text(encoding="utf-8"), encoding="utf-8"
+    )
+
 import collector
 import report_builder
 import make_email

@@ -1,0 +1,24 @@
+{
+  "recipient": "qwe5200202@163.com",
+  "recipient_name": "李道宗",
+  "goldman_org_code": "10106551",
+  "goldman_org_name": "高盛期货(深圳)有限公司",
+  "focus_categories": ["黑色系", "农产品", "白糖", "化工"],
+  "focus_glass_soda": ["FG", "SA"],
+  "active_chemicals": ["SA", "FG", "TA", "MA", "UR", "EG", "EB", "PP", "L", "V", "PF", "PR", "BU", "RU", "SH", "PG", "PX", "SP", "BR"],
+  "history_days": 5,
+  "smtp": {
+    "enabled": true,
+    "host": "smtp.163.com",
+    "port": 465,
+    "ssl": true,
+    "username": "qwe5200202@163.com",
+    "auth_code": "",
+    "sender_name": "玻璃纯碱期货日报"
+  },
+  "notes": {
+    "data_sources": "郑商所官网、上期所官网、东方财富数据中心(全市场会员持仓)、隆众资讯、卓创资讯、新浪财经",
+    "paid_sources": "iFind/Choice、隆众/卓创付费明细、五矿问策/CTRM 需订阅账号；未配置时不编造数据",
+    "disclaimer": "高盛期货(深圳)为期货经纪公司，持仓为全部客户代客汇总，并非高盛集团自营观点"
+  }
+}
