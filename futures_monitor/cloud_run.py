@@ -48,8 +48,8 @@ def main():
 
     md = make_email.make_md(data, ai)
     (out / "email_compact.md").write_text(md, encoding="utf-8")
-    compact_html = report_builder.build_compact_html(data, ai)
-    (out / "email_compact.html").write_text(compact_html, encoding="utf-8")
+    core_html = make_email.make_html(md)
+    (out / "email_compact.html").write_text(core_html, encoding="utf-8")
     p_md, p_html = report_builder.build_files(data, ai, prefix=f"{args.slot}_{ts}")
 
     slot_label = {"morning": "上午08:30档", "evening": "下午18:00档", "manual": "手动档"}[args.slot]
@@ -57,7 +57,7 @@ def main():
 
     status = "未发送（--no-send）"
     if not args.no_send:
-        ok, msg = sender.send_html(subject, compact_html, plain_body=md)
+        ok, msg = sender.send_html(subject, core_html, plain_body=md)
         status = f"SMTP {'成功' if ok else '失败'}：{msg}"
 
     print(json.dumps({
@@ -68,7 +68,8 @@ def main():
         "sources": data["sources"],
         "warnings": data["warnings"],
         "ai_chars": len(ai),
-        "compact_html_bytes": len(compact_html.encode("utf-8")),
+        "email_md_chars": len(md),
+        "core_html_bytes": len(core_html.encode("utf-8")),
         "full_html": str(p_html),
         "subject": subject,
         "send_status": status,
