@@ -2,7 +2,6 @@ name: 玻璃纯碱+高盛期货日报
 
 on:
   schedule:
-    # GitHub Actions 使用 UTC，以下对应北京时间每天 08:30 与 18:00
     - cron: '30 0 * * *'
     - cron: '0 10 * * *'
   workflow_dispatch:
@@ -38,6 +37,7 @@ jobs:
         env:
           MAIL_AUTH_CODE: ${{ secrets.MAIL_PASS }}
           MAIL_USER: ${{ secrets.MAIL_USER }}
+          LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
         run: |
           SLOT="${{ github.event.inputs.slot || 'morning' }}"
           if [ "${{ github.event_name }}" = "schedule" ]; then
