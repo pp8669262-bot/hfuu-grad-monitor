@@ -1,0 +1,75 @@
+# -*- coding: utf-8 -*-
+"""GitHub Actions 云端入口：采集 -> 自动综合分析 -> 生成报告 -> SMTP 推送。
+
+邮件授权码通过环境变量 MAIL_AUTH_CODE 注入（GitHub Actions Secrets.MAIL_PASS），
+不写入仓库文件。仅依赖 Python 标准库。
+用法：python cloud_run.py --slot morning|evening [--no-send]
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from datetime import datetime, timezone, timedelta
+from pathlib import Path
+
+BASE = Path(__file__).resolve().parent
+sys.path.insert(0, str(BASE))
+
+import collector
+import report_builder
+import make_email
+import sender
+import cloud_analysis
+
+CN_TZ = timezone(timedelta(hours=8))
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--slot", choices=["morning", "evening", "manual"], default="morning")
+    ap.add_argument("--no-send", action="store_true", help="只生成报告，不发邮件")
+    args = ap.parse_args()
+
+    data = collector.collect()
+    out = BASE / "reports"
+    out.mkdir(exist_ok=True)
+    ts = datetime.now(CN_TZ).strftime("%Y-%m-%d_%H%M%S")
+    (out / f"data_{ts}.json").write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+
+    ai = cloud_analysis.analyze(data, args.slot)
+    (BASE / "ai_analysis.txt").write_text(ai, encoding="utf-8")
+
+    md = make_email.make_md(data, ai)
+    (out / "email_compact.md").write_text(md, encoding="utf-8")
+    compact_html = report_builder.build_compact_html(data, ai)
+    (out / "email_compact.html").write_text(compact_html, encoding="utf-8")
+    p_md, p_html = report_builder.build_files(data, ai, prefix=f"{args.slot}_{ts}")
+
+    slot_label = {"morning": "上午08:30档", "evening": "下午18:00档", "manual": "手动档"}[args.slot]
+    subject = f"【{slot_label}】玻璃纯碱库存产销产量 + 高盛期货持仓变动日报（{data['czce_trade_date']}）"
+
+    status = "未发送（--no-send）"
+    if not args.no_send:
+        ok, msg = sender.send_html(subject, compact_html, plain_body=md)
+        status = f"SMTP {'成功' if ok else '失败'}：{msg}"
+
+    print(json.dumps({
+        "slot": args.slot,
+        "generated_at": data["generated_at"],
+        "czce_trade_date": data["czce_trade_date"],
+        "em_trade_date": data["em_trade_date"],
+        "sources": data["sources"],
+        "warnings": data["warnings"],
+        "ai_chars": len(ai),
+        "compact_html_bytes": len(compact_html.encode("utf-8")),
+        "full_html": str(p_html),
+        "subject": subject,
+        "send_status": status,
+    }, ensure_ascii=False, indent=2))
+    if "失败" in status:
+        sys.exit(2)
+
+
+if __name__ == "__main__":
+    main()
