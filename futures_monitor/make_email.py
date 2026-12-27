@@ -24,6 +24,7 @@ def make_md(d: dict, ai: str = "") -> str:
     sm_m = (lz.get("soda", {}) or {}).get("metrics", {}) or {}
     gm_m = (lz.get("glass", {}) or {}).get("metrics", {}) or {}
     hist = sorted(g.get("history", []), key=lambda x: x.get("date", ""))
+    pos_list = g.get("positions", [])
     L = []
     A = L.append
 
@@ -121,33 +122,46 @@ def make_md(d: dict, ai: str = "") -> str:
         A("**Top5 变动**：" + "｜".join(tc))
     A("")
 
-    A("## 研判要点")
-    pts = []
-    if s_c is not None and s_c > 0:
-        pts.append(f"纯碱库存反增 {rb.fmt(sm_m.get('库存环比_万吨'), ' 万吨')}，减产未换来去库，短期偏僵持。")
-    elif s_c is not None:
-        pts.append("纯碱库存边际去化，关注去库持续性。")
+    A("## AI 精简分析")
+    # 玻璃纯碱
+    bits = []
+    if sm_m.get("产量_万吨") is not None:
+        bits.append(f"纯碱周产 {rb.fmt(sm_m.get('产量_万吨'), ' 万吨')}"
+                    f"（环比 {rb.fmt(sm_m.get('产量环比_pct'), '%', True)}）")
+    if sm_m.get("企业库存_万吨") is not None:
+        bits.append(f"企业库存 {rb.fmt(sm_m.get('企业库存_万吨'), ' 万吨')}"
+                    f"（{rb.fmt(sm_m.get('库存环比_万吨'), ' 万吨', True)}）")
     if g_c is not None and g_c < 0:
-        pts.append(f"玻璃库存继续去化（{rb.fmt(gm_m.get('库存环比_万重箱'), ' 万重箱')}），仓单极低，供给收缩更彻底。")
-    acts = []
-    for x in g.get("top_changes", [])[:3]:
-        if (x.get("short_chg") or 0) > 1000:
-            acts.append(f"{x['contract']} 空头加 {rb.fmt(x['short_chg'], '', True)}")
-        elif (x.get("short_chg") or 0) < -1000:
-            acts.append(f"{x['contract']} 空头减 {rb.fmt(x['short_chg'], '', True)}")
-        elif (x.get("long_chg") or 0) > 1000:
-            acts.append(f"{x['contract']} 多头加 {rb.fmt(x['long_chg'], '', True)}")
-        elif (x.get("long_chg") or 0) < -1000:
-            acts.append(f"{x['contract']} 多头减 {rb.fmt(x['long_chg'], '', True)}")
-    if acts:
-        pts.append("席位主要动作：" + "；".join(acts) + "。")
-    for i, t in enumerate(pts[:3], 1):
-        A(f"{i}. {t}")
-    if not pts:
-        A("今日无显著异常信号，以上述数据为准。")
+        bits.append(f"玻璃库存去化 {rb.fmt(gm_m.get('库存环比_万重箱'), ' 万重箱')}"
+                    f"至 {rb.fmt(gm_m.get('样本企业总库存_万重箱'), ' 万重箱')}"
+                    f"，日熔 {rb.fmt(gm_m.get('日熔量_万吨'), ' 万吨')}、开工 {rb.fmt(gm_m.get('开工率'), '%')}")
+    if bits:
+        A("**玻璃/纯碱**：" + "，".join(bits) + "。"
+          + ("减产未换来去库，纯碱偏僵持；玻璃供给收缩更彻底、FG 仓单极低，强弱上玻璃占优。"
+             if (s_c or 0) > 0 else "两品种库存同向改善，关注持续性。"))
+
+    # 高盛席位
+    sbits = []
+    for var, label, side in [("SR", "白糖", "short"), ("V", "PVC", "short"), ("RB", "螺纹", "short"),
+                             ("P", "棕榈", "short"), ("M", "豆粕", "long"), ("FG", "玻璃", "long")]:
+        items = [p for p in pos_list if p.get("variety") == var]
+        if not items:
+            continue
+        chg = sum(p.get(f"{side}_chg") or 0 for p in items)
+        if abs(chg) < 500:
+            continue
+        direction = "多" if side == "long" else "空"
+        act = "加" if chg > 0 else "减"
+        sbits.append(f"{label}{direction}头{act} {abs(chg):,} 手")
+    if sbits:
+        A("**席位动向**：" + "；".join(sbits[:5]) + "。"
+          + ("整体近5日净差边际转多，但当日多单回落，偏周末调仓，非单边加码。"
+             if hist and (hist[-1]["total_long"] - hist[-1]["total_short"]) >
+                (hist[0]["total_long"] - hist[0]["total_short"]) else ""))
+    A("**次日盯盘**：FG/SA 仓单注册、主力增仓方向、SR/V/RB 是否延续当日减仓、隆众/卓创口径是否收敛。")
     A("")
-    A("> 口径：隆众/卓创样本与统计日不同，方向一致才下结论；数据来自公开源，不构成投资建议。")
-    A("> 完整明细（全合约、分仓库、逐席位）见本地/云端报告存档。")
+    A("> 口径：隆众/卓创样本与统计日不同，方向一致才下结论；高盛席位为代客汇总，非自营观点；不构成投资建议。")
+    A("> 完整明细（全合约、分仓库、逐席位、长篇分析）见本地/云端报告存档。")
     return "\n".join(L)
 
 

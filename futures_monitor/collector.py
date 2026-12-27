@@ -355,13 +355,27 @@ def collect_longzhong() -> dict:
     """隆众公开专区：纯碱、玻璃的周度产量/库存/产销/价格/利润与聚焦摘要"""
     urls = {
         "soda": "https://ca.oilchem.net/chlor-alkali/sodaash.shtml",
-        "glass": "https://ca.oilchem.net/chlor-alkali/Glass_zone.shtml",
+        # 隆众玻璃专区 Glass_zone.shtml 已改版为空壳，Float_glass.shtml 为含「隆众聚焦」的数据页
+        "glass": "https://ca.oilchem.net/chlor-alkali/Float_glass.shtml",
     }
     out = {}
     for k, u in urls.items():
+        candidates = [u]
+        if k == "glass":
+            candidates.append("https://ca.oilchem.net/chlor-alkali/Glass_zone.shtml")
+        for u in candidates:
+            try:
+                d = http_get(u, timeout=20)
+                t = html_text(d)
+                if k == "glass" and ("日熔量" not in t and "样本企业总库存" not in t and "隆众聚焦" not in t):
+                    continue  # 空壳页，换下一个候选
+                break
+            except Exception:
+                continue
+        else:
+            out[k] = {"url": u, "error": "all candidate URLs failed"}
+            continue
         try:
-            d = http_get(u, timeout=20)
-            t = html_text(d)
             # 抓取“隆众聚焦”首条摘要
             focus = ""
             m = re.search(r"隆众聚焦[^\]]*\][^ ]*?\s*(?:隆众资讯\s*)?(\d{2}-\d{2})\s*(20\d{2}年\d{1,2}月\d{1,2}日[，,].{50,600})", t)
