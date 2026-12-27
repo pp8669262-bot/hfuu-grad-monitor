@@ -62,9 +62,10 @@ def main():
 
     status = "未发送（--no-send）"
     now_cn = datetime.now(CN_TZ)
-    is_weekend = now_cn.weekday() >= 5
-    if not args.no_send and is_weekend:
-        status = f"未发送（周末休市，跳过推送；报告已生成，交易日 {data['czce_trade_date']}）"
+    import trade_calendar
+    should_send = trade_calendar.is_workday(now_cn.date())
+    if not args.no_send and not should_send:
+        status = f"未发送（周末/法定节假日静默；报告已生成，交易日 {data['czce_trade_date']}）"
     elif not args.no_send:
         ok, msg = sender.send_html(subject, core_html, plain_body=md)
         status = f"SMTP {'成功' if ok else '失败'}：{msg}"
@@ -83,7 +84,7 @@ def main():
         "core_html_bytes": len(core_html.encode("utf-8")),
         "full_html": str(p_html),
         "subject": subject,
-        "weekend_skip": is_weekend,
+        "day_skip": not should_send,
         "send_status": status,
     }, ensure_ascii=False, indent=2))
     if "失败" in status:
